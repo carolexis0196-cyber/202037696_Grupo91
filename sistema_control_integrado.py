@@ -1,128 +1,116 @@
-"""Sistema Integrado de Control Industrial y Automatización Modular.
+"""Sistema Integrado de Control Industrial y Monitoreo de Sensores.
 
-Este módulo consolida la adquisición de datos mediante diccionarios, la
-evaluación de límites de seguridad operativa y la ejecución del bucle
-de control PID de la planta industrial.
+Consolida los módulos de control de procesos (Tarea 2), mapas de registros
+de hardware (Tarea 3) y algoritmos optimizados de procesamiento (Tarea 4)
+desarrollados por el Grupo 91 bajo el estándar PEP 8.
 """
 
 import time
 
-ITERACIONES_BENCHMARK = 200_000
+ITERACIONES_CPU = 100_000
+
+# --- MÓDULO TAREA 3: MAPA DE REGISTROS (SENSOR MPU6050) ---
+REGISTRO_MPU = {
+    "0x3B": {
+        "register_name": "ACCEL_XOUT_H",
+        "bit_mask": 0xFF,
+        "sampling_rate": 1000,
+    },
+    "0x3D": {
+        "register_name": "ACCEL_YOUT_L",
+        "bit_mask": 0xE0,
+        "sampling_rate": 1000,
+    },
+    "0x6B": {
+        "register_name": "PWR_MGMT_1",
+        "bit_mask": 0x40,
+        "sampling_rate": 100,
+    },
+}
 
 
-def crear_diccionario_planta(
-    temperatura=88.5, velocidad=1150, presion=45.2, alarma=False
-):
-    """Crea e inicializa el diccionario de datos de la planta industrial."""
-    return {
-        "temperatura_planta": temperatura,
-        "velocidad_motor_rpm": velocidad,
-        "presion_caldera_psi": presion,
-        "estado_alarma": alarma,
-    }
+def consultar_registro(clave_busqueda):
+    """Consulta de forma segura un registro por direccion o nombre."""
+    registro = REGISTRO_MPU.get(clave_busqueda)
+    if registro:
+        return registro
+    for datos in REGISTRO_MPU.values():
+        if datos.get("register_name") == clave_busqueda:
+            return datos
+    return None
 
 
-def actualizar_diccionario(diccionario, temperatura, velocidad, presion):
-    """Actualiza las variables de proceso y evalúa alertas de seguridad."""
-    if temperatura > 85.0 or presion > 50.0:
-        diccionario["estado_alarma"] = True
-        print(
-            "ALERTA: Se ha sobrepasado el límite "
-            "operativo en la planta industrial."
-        )
-    else:
-        diccionario["estado_alarma"] = False
-
-    diccionario["temperatura_planta"] = temperatura
-    diccionario["velocidad_motor_rpm"] = velocidad
-    diccionario["presion_caldera_psi"] = presion
-    return diccionario
-
-
-def calcular_control_pid(
-    valor_medido,
-    setpoint,
-    kp,
-    ki,
-    kd,
-    error_acumulado,
-    error_anterior,
-):
-    """Calcula la señal de control proporcional-integral-derivativa (PID)."""
-    error = setpoint - valor_medido
-    error_acumulado += error
-    derivada = error - error_anterior
-
-    salida_control = (kp * error) + (ki * error_acumulado) + (kd * derivada)
-
-    if salida_control > 100.0:
-        salida_control = 100.0
-    elif salida_control < 0.0:
-        salida_control = 0.0
-
-    return salida_control, error_acumulado, error
+# --- MÓDULO TAREA 2: LÓGICA DE CONTROL (BOMBEO Y DESTILADORA) ---
+def controlar_bombeo_tanque(nivel_inicial, ciclos=5):
+    """Evalua el nivel del tanque hidroelectrico (Escenario 3)."""
+    nivel = nivel_inicial
+    for _ in range(ciclos):
+        if nivel <= 0 or nivel >= 100:
+            print("ERROR: Falla de lectura del sensor de nivel.")
+            break
+        if nivel < 15:
+            nivel += 5
+        elif nivel <= 85:
+            nivel += 2
+        else:
+            nivel -= 4
+    return nivel
 
 
-def simular_bucle_pid(temperatura_inicial, setpoint, pasos):
-    """Ejecuta el bucle PID y devuelve la temperatura y salida finales."""
-    temperatura = temperatura_inicial
-    error_acumulado = 0.0
-    error_anterior = 0.0
-    salida = 0.0
-
-    for paso in range(1, pasos + 1):
-        salida, error_acumulado, error_anterior = calcular_control_pid(
-            temperatura, setpoint, 2.5, 0.1, 0.5,
-            error_acumulado, error_anterior,
-        )
-        print(
-            f"Paso {paso}: T = {temperatura:.1f} C "
-            f"-> salida PID = {salida:.2f}%"
-        )
-        temperatura += 0.05 * salida
-
-    return temperatura, salida
+def controlar_flujo_destiladora(caudal_inicial, ciclos=5):
+    """Regula el caudal de bioetanol en L/min (Escenario 4)."""
+    caudal = caudal_inicial
+    for _ in range(ciclos):
+        if caudal > 25:
+            print("VALIDACION: Lote descartado por turbulencia.")
+            break
+        if caudal < 12:
+            caudal += 1.5
+        elif caudal <= 18:
+            caudal += 0.1
+        else:
+            caudal -= 2.0
+    return round(caudal, 2)
 
 
-def medir_tiempo_cpu(iteraciones):
-    """Mide el tiempo de CPU total y promedio del cálculo PID."""
-    tiempo_inicio = time.process_time()
-
-    for _ in range(iteraciones):
-        calcular_control_pid(55.0, 70.0, 2.5, 0.1, 0.5, 0.0, 0.0)
-
-    tiempo_total = time.process_time() - tiempo_inicio
-    return tiempo_total, tiempo_total / iteraciones
+# --- MÓDULO TAREA 4: PROCESAMIENTO OPTIMIZADO (PRESIÓN Y SERVOS) ---
+def verificar_presion_opt(historico, lectura_actual):
+    """Actualiza el historico sin duplicar memoria RAM (Escenario 3)."""
+    historico.append(lectura_actual)
+    return lectura_actual > 5.0
 
 
-def ejecutar_sistema_integrado():
-    """Ejecuta el ciclo principal de monitoreo, control y medición de CPU."""
-    # Fase 1: Inicialización de diccionarios de datos
-    diccionario_datos = crear_diccionario_planta(
-        temperatura=90.0, velocidad=1000, presion=52.0, alarma=False
-    )
+def procesar_angulos_servo_opt(angulos):
+    """Convierte angulos flotantes a enteros de forma directa (Escenario 5)."""
+    return [int(angulo) for angulo in angulos]
 
-    # Fase 2: Actualización de variables y verificación de alertas
-    diccionario_datos = actualizar_diccionario(
-        diccionario_datos,
-        diccionario_datos["temperatura_planta"],
-        diccionario_datos["velocidad_motor_rpm"],
-        diccionario_datos["presion_caldera_psi"],
-    )
 
-    # Fase 3: Bucle de control PID (planta por debajo del setpoint)
-    simular_bucle_pid(temperatura_inicial=55.0, setpoint=70.0, pasos=5)
+def ejecutar_benchmark_cpu():
+    """Mide el tiempo de CPU del sistema integrado."""
+    historico_presion = [1.2, 3.4, 5.6, 2.1, 4.5]
+    angulos_robot = [45.5, 90.2, 12.3, 179.9]
 
-    # Fase 4: Medición de CPU sobre múltiples iteraciones
-    tiempo_total, tiempo_promedio = medir_tiempo_cpu(ITERACIONES_BENCHMARK)
+    inicio = time.process_time()
+    for _ in range(ITERACIONES_CPU):
+        consultar_registro("0x3B")
+        verificar_presion_opt(historico_presion, 4.8)
+        procesar_angulos_servo_opt(angulos_robot)
+    tiempo_total = time.process_time() - inicio
+    return tiempo_total, tiempo_total / ITERACIONES_CPU
 
-    print("Procesamiento del sistema integrado finalizado con éxito.")
-    print(
-        f"Tiempo de CPU ({ITERACIONES_BENCHMARK} iteraciones): "
-        f"{tiempo_total:.6f} s"
-    )
-    print(f"Tiempo de CPU promedio por ciclo: {tiempo_promedio:.9f} s")
+
+def main():
+    """Ejecuta la integracion completa de los modulos del grupo."""
+    reg = consultar_registro("0x3B")
+    nivel_final = controlar_bombeo_tanque(nivel_inicial=12)
+    caudal_final = controlar_flujo_destiladora(caudal_inicial=11.0)
+    t_total, t_ciclo = ejecutar_benchmark_cpu()
+
+    print(f"Registro activo MPU6050: {reg['register_name']}")
+    print(f"Nivel final tanque: {nivel_final}% | Caudal: {caudal_final} L/min")
+    print(f"Tiempo CPU ({ITERACIONES_CPU} ciclos): {t_total:.6f} s")
+    print(f"Tiempo promedio por ejecucion: {t_ciclo:.9f} s")
 
 
 if __name__ == "__main__":
-    ejecutar_sistema_integrado()
+    main()
